@@ -1,53 +1,51 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
-const pino = require('pino');
-const qrcode = require('qrcode-terminal');
+const express = require('express');
+const app = express();
+const PORT = process.env.PORT || 3000;
 
-async function start() {
-    const { state, saveCreds } = await useMultiFileAuthState('session');
-    const sock = makeWASocket({
-        logger: pino({ level: 'silent' }),
-        auth: state,
-        printQRInTerminal: true,
-        browser: ['Shadow Reaper', 'Chrome', '3.0']
-    });
+app.get('/', (req, res) => {
+  res.send('☠︎ 𝕾𝖍𝖆𝖉𝖔𝖜𝕱𝖆𝖑𝖑 is ONLINE ☠︎');
+});
 
-    sock.ev.on('creds.update', saveCreds);
+app.listen(PORT, () => {
+  console.log(`ShadowFall web server running on port ${PORT}`);
+});
 
-    sock.ev.on('connection.update', (update) => {
-        const { connection, lastDisconnect, qr } = update;
-        if (qr) {
-            console.log('SCAN THIS QR:');
-            qrcode.generate(qr, { small: true });
-        }
-        if (connection === 'close') {
-            const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
-            console.log('Connection closed, reconnecting:', shouldReconnect);
-            if (shouldReconnect) start();
-        } else if (connection === 'open') {
-            console.log('✅ SHADOW REAPER BOT CONNECTED!');
-        }
-    });
+const { default: makeWASocket, useMultiFileAuthState } = require('@whiskeysockets/baileys');
+const P = require('pino');
 
-    sock.ev.on('messages.upsert', async ({ messages }) => {
-        const msg = messages[0];
-        if (!msg.message || msg.key.fromMe) return;
-        const from = msg.key.remoteJid;
-        const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
+async function startBot() {
+  const { state, saveCreds } = await useMultiFileAuthState('auth');
+  const sock = makeWASocket({
+    logger: P({ level: 'silent' }),
+    printQRInTerminal: true,
+    auth: state,
+    browser: ['ShadowFall', 'Chrome', '1.0']
+  });
 
-        console.log('Message:', text);
+  sock.ev.on('creds.update', saveCreds);
 
-        if (text === '.ping') {
-            await sock.sendMessage(from, { text: '🏴‍☠️ *SHADOW REAPER* is alive!\nPong! ⚡' });
-        }
+  sock.ev.on('connection.update', (update) => {
+    const { connection } = update;
+    if (connection === 'open') console.log('☠︎ ShadowFall CONNECTED ☠︎');
+    if (connection === 'close') {
+      console.log('Disconnected, reconnecting...');
+      startBot();
+    }
+  });
 
-        if (text === '.menu' || text === '.help') {
-            await sock.sendMessage(from, { text: `🏴‍☠️ *SHADOW REAPER v3* 🏴‍☠️\n\n*Commands:*\n.ping - Check if bot is alive\n.menu - Show this menu\n.owner - Show owner\n\nMore commands coming soon...` });
-        }
+  sock.ev.on('messages.upsert', async ({ messages }) => {
+    const msg = messages[0];
+    if (!msg.message || msg.key.fromMe) return;
+    const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
+    const from = msg.key.remoteJid;
 
-        if (text === '.owner') {
-            await sock.sendMessage(from, { text: '👑 Owner: Shadow Reaper\nBuilt with Baileys' });
-        }
-    });
+    if (text === '!ping') {
+      await sock.sendMessage(from, { text: '☠︎ 𝕾𝖍𝖆𝖉𝖔𝖜𝕱𝖆𝖑𝖑 is alive! ☠︎' });
+    }
+    if (text === '!shadow') {
+      await sock.sendMessage(from, { text: '༒ You summoned the Shadow ༒' });
+    }
+  });
 }
 
-start();
+startBot();

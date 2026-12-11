@@ -17,10 +17,16 @@ async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState('auth');
   const sock = makeWASocket({
     logger: P({ level: 'silent' }),
-    printQRInTerminal: true,
+    printQRInTerminal: false,
     auth: state,
     browser: ['ShadowFall', 'Chrome', '1.0']
-  });
+  });    if (!sock.authState.creds.registered) {
+        const phone = process.env.PHONE_NUMBER;
+        if (phone) {
+            const code = await sock.requestPairingCode(phone);
+            console.log('PAIRING CODE: ' + code);
+        }
+  }
 
   sock.ev.on('creds.update', saveCreds);
 
